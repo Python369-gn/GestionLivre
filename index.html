@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bibliothèque en ligne</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 2rem;
+      background: #f4f4f4;
+    }
+
+    h1, h2 {
+      color: #333;
+    }
+
+    form {
+      margin-bottom: 1.5rem;
+      padding: 1rem;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    input, textarea, button {
+      display: block;
+      width: 100%;
+      padding: 0.5rem;
+      margin: 0.5rem 0;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+
+    button {
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+      border: none;
+    }
+
+    button:hover {
+      background: #0056b3;
+    }
+
+    .book {
+      background: white;
+      padding: 1rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+
+    .pagination {
+      margin-top: 1rem;
+      text-align: center;
+    }
+
+    .pagination button {
+      margin: 0 0.5rem;
+    }
+
+    #tokenStatus {
+      font-size: 0.9em;
+      color: green;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📚 Bibliothèque</h1>
+
+  <div id="tokenStatus"></div>
+
+  <h2>🔐 Connexion</h2>
+  <form id="loginForm">
+    <input type="text" id="username" placeholder="Nom d'utilisateur" required />
+    <input type="password" id="password" placeholder="Mot de passe" required />
+    <button type="submit">Se connecter</button>
+  </form>
+
+  <h2>➕ Ajouter un livre</h2>
+  <form id="addBookForm">
+    <input type="text" id="titre" placeholder="Titre" required />
+    <input type="text" id="auteur" placeholder="Auteur" required />
+    <textarea id="resume" placeholder="Résumé du livre" required></textarea>
+    <button type="submit">Ajouter</button>
+  </form>
+
+  <h2>📖 Liste des livres</h2>
+  <div id="booksList"></div>
+
+  <div class="pagination">
+    <button onclick="prevPage()">⬅️ Précédent</button>
+    <span id="pageNum">1</span>
+    <button onclick="nextPage()">➡️ Suivant</button>
+  </div>
+
+  <script>
+    const apiUrl = "http://localhost:5000/api";
+    let currentPage = 1;
+    let token = "";
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("username").value;
+      const password = document.getElementById("password").value;
+
+      const res = await fetch(`${apiUrl}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+
+      const data = await res.json();
+      if (data.token) {
+        token = data.token;
+        document.getElementById("tokenStatus").textContent = "✅ Connecté avec succès.";
+      } else {
+        alert("Échec de connexion");
+      }
+    });
+
+    document.getElementById("addBookForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!token) {
+        alert("Veuillez vous connecter pour ajouter un livre.");
+        return;
+      }
+
+      const titre = document.getElementById("titre").value;
+      const auteur = document.getElementById("auteur").value;
+      const resume = document.getElementById("resume").value;
+
+      const res = await fetch(`${apiUrl}/books`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ titre, auteur, resume }),
+      });
+
+      const data = await res.json();
+      if (res.status === 201) {
+        alert("Livre ajouté !");
+        loadBooks(currentPage);
+        e.target.reset();
+      } else {
+        alert("Erreur : " + data.message);
+      }
+    });
+
+    async function loadBooks(page = 1) {
+      const res = await fetch(`${apiUrl}/books?page=${page}`);
+      const data = await res.json();
+      const list = document.getElementById("booksList");
+      list.innerHTML = "";
+
+      data.books.forEach((book) => {
+        const div = document.createElement("div");
+        div.className = "book";
+        div.innerHTML = `
+          <h3>${book.titre}</h3>
+          <p><strong>Auteur :</strong> ${book.auteur}</p>
+          <p>${book.resume}</p>
+        `;
+        list.appendChild(div);
+      });
+
+      document.getElementById("pageNum").textContent = data.page;
+    }
+
+    function nextPage() {
+      currentPage++;
+      loadBooks(currentPage);
+    }
+
+    function prevPage() {
+      if (currentPage > 1) {
+        currentPage--;
+        loadBooks(currentPage);
+      }
+    }
+
+    // Charger la première page au début
+    loadBooks(currentPage);
+  </script>
+</body>
+</html>
+
+<!-- 
+Ce que tu peux faire maintenant :
+
+    Enregistre ce fichier en tant que index.html.
+
+    Ouvre-le dans ton navigateur (double-clique ou xdg-open index.html sous Ubuntu).
+
+    Lance ton backend avec node server.js.
+
+    Utilise le formulaire de connexion → récupère un token
+
+    Ajoute des livres
+
+    Navigue entre les pages -->
